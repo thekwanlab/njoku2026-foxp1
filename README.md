@@ -81,7 +81,7 @@ Some assays use another assay's results, so run the folders in the stages below.
 
 | Input | Used by |
 |---|---|
-| Cell-type-specific accessible regions (`celltype_specific_accessibility/*.sorted.bed`) from our P7 cortex single-cell multiome atlas, available at https://p7cortex.kwanlab.org/ | `wildtype_cutnrun/03`, `foxp1_cko_h3k4me1_cutntag/04a`, `04b`, `misc_paper_figures/csar_run_all.sh` |
+| Cell-type-specific accessible regions (`celltype_specific_accessibility/*.sorted.bed`) from our P7 cortex single-cell multiome atlas, available at https://p7cortex-bonsai.kwanlab.org/ | `wildtype_cutnrun/03`, `foxp1_cko_h3k4me1_cutntag/04a`, `04b`, `misc_paper_figures/csar_run_all.sh` |
 | Public ENCODE bigwigs (`multiomics_analysis/ENCODE_data/`) | `multiomics_analysis/02`, `03` |
 | Public ChIP-Atlas bigwigs (`multiomics_analysis/CHIP_ATLAS_data/`) | `multiomics_analysis/02`, `03` |
 | GEO GSM7921613 (BCL11A) and GSM7921615 (FOXP1) E18 ChIP-seq bigwigs | `multiomics_analysis/02`, `03`, `03a`, `03b` |
