@@ -1,0 +1,145 @@
+"""
+Paired Ends ATAC Seq peak track generation
+snakemake-templates
+"""
+
+import os
+import sys
+from snakemake.utils import min_version
+
+min_version("6.0")
+configfile: "./atacseq_config.yaml"
+
+SAMPLES, = glob_wildcards(os.path.join("raw_data", config['patterns']['INPUT_PATTERN']))
+print(SAMPLES)
+config['sequence_params']['SAMPLE_NAME_LIST'] = SAMPLES
+
+def out(*dirs, **kwargs):
+    kwargs['sample'] = SAMPLES
+    return expand(os.path.join(*dirs), **kwargs)
+
+rule all:
+    input:
+        out(config['dir']['FASTQC'], "{sample}_R2_001_fastqc.html"),
+        out(config['dir']['TRIM_FASTQC'], "{sample}_R2_001_fastqc.html"),
+        out(config['dir']['BWA_OUT'], "{sample}.stats"),
+        out(config['dir']['BWA_OUT'], "fragment_lengths.png"),
+        out(config['dir']['PICARD_OUT'], "fragment_lengths.png"),
+        out(
+            config['dir']['MACS2_OUT'], "{sample}_peaks.filtered.{peak}",
+            peak = config['patterns']['PEAKS']['NARROW']
+        ),
+        out(
+            config['dir']['BIGWIG'], "{sample}_{track}.bw",
+            track = config['patterns']['BIGWIG_TRACKS']
+        ),
+        out(config['dir']['SCALED_BIGWIG'], "{sample}.bw"),
+        out(config['dir']['SCALED_BIGWIG'], "merged.bw"),
+        out(config['dir']['MACS2_OUT'], 'merged.filtered.narrowPeak'),
+
+
+module mod_atacseq:
+    snakefile: "./atacseq.snk"
+    config: config
+
+# To overwrite existing rules, add an `exclude` clause,
+# then rewrite the new rule at the bottom of this file
+# ie. use rule * from mod_atacseq exclude cutadapt
+use rule * from mod_atacseq
+
+rule fragment_length:
+    input: os.path.join("{folder}", "{sample}.bam")
+    output: temp(os.path.join("{folder}", "{sample}_fragment_lengths.txt"))
+    shell: """
+        ml Bioinformatics samtools/1.13-fwwss5n
+        samtools --version | head -n 3
+        samtools view {input} | awk '$9 > 0 {{ print $9 }}' &> {output}
+        """
+
+rule fragment_histograms:
+    input: out("{{folder}}", "{sample}_fragment_lengths.txt")
+    output: os.path.join("{folder}", "fragment_lengths.png")
+    params:
+        length_cutoff = config['sequence_params']['SHORT_FRAGMENT_CUTOFF']
+    shell: """
+        ml purge
+        ml python3.10-anaconda
+        python /nfs/turbo/umms-kykwan/projects/h3f3_ha/scripts/histogram_fragments.py \
+            --length-cutoff {params.length_cutoff} \
+            --output-file {output} \
+            {input}
+        """
+
+# run macs2 without the --broad option
+# since transcription factor pileups are narrow compared to histone marks
+rule macs2:
+    input: os.path.join(config['dir']['MACS2_IN'], "{sample}.bam")
+    output:
+        peaks = expand(
+            os.path.join(config['dir']['MACS2_OUT'], "{{sample}}_peaks.{peak}"),
+            peak = config['patterns']['PEAKS']['NARROW']
+        ),
+        bdgs = expand(
+            os.path.join(config['dir']['MACS2_OUT'], "{{sample}}_{track}.bdg"),
+            track = config['patterns']['BIGWIG_TRACKS']
+        )
+    log: os.path.join("logs", "macs2_{sample}.log")
+    params:
+        outdir = config['dir']['MACS2_OUT']
+    shell:
+        """
+        ml Bioinformatics py-macs2/2.2.4-4abp2hm
+        macs2 --version
+        macs2 callpeak \
+            -t {input} \
+            -f BAMPE \
+            -n {wildcards.sample} \
+            --outdir {params.outdir} \
+            -g mm \
+            -B  \
+            --keep-dup all \
+            --seed 0 \
+            --nomodel \
+            &>> {log}
+        """
+
+rule merge_peak_regions:
+    input: 
+        expand(
+            os.path.join(config['dir']['MACS2_OUT'], '{sample}_peaks.filtered.narrowPeak'),
+            sample = SAMPLES
+        )
+    output:
+        catted = temp(os.path.join(config['dir']['MACS2_OUT'], 'catted.merge')),
+        unmerged = temp(os.path.join(config['dir']['MACS2_OUT'], 'sorted.merge')),
+        merged = os.path.join(config['dir']['MACS2_OUT'], 'merged.filtered.narrowPeak')
+    log: os.path.join('logs', 'merge_peak_regions.log')
+    shell:
+        """
+        ml Bioinformatics bedtools2/2.30.0-svcfwbm
+        cat {input} > {output.catted}
+        sort -k1,1 -k2,2n {output.catted} > {output.unmerged}
+        bedtools merge \
+            -d 10 \
+            -i {output.unmerged} \
+            1> {output.merged} \
+            2> {log}
+        """
+
+rule merge_bigwigs:
+    input: 
+        expand(
+            os.path.join(config['dir']['SCALED_BIGWIG'], '{sample}.bw'),
+            sample = SAMPLES
+        )
+    output: 
+        os.path.join(config['dir']['BAMTOSCALEDBEDGRAPH_OUT'], 'merged.bdg')
+    log: os.path.join("logs", "combine_bigwigs.log")
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        ml Bioinformatics UCSC-utilities/4.0.0
+        bigWigMerge {input} {output}
+        """

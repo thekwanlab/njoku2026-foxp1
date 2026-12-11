@@ -1,0 +1,13 @@
+Replicate,Condition,Tissue,SampleID,bamReads,Peaks,PeakCaller
+cKO_M,cKO,L2-5_IT,L2-5_IT_cKO_M,atac_exports/fragments_bam/cluster_lump_L2-5_IT_cKO_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+cKO_F,cKO,L2-5_IT,L2-5_IT_cKO_F,atac_exports/fragments_bam/cluster_lump_L2-5_IT_cKO_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_M,ctrl,L2-5_IT,L2-5_IT_ctrl_M,atac_exports/fragments_bam/cluster_lump_L2-5_IT_ctrl_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_F,ctrl,L2-5_IT,L2-5_IT_ctrl_F,atac_exports/fragments_bam/cluster_lump_L2-5_IT_ctrl_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+cKO_M,cKO,L4-5_IT,L4-5_IT_cKO_M,atac_exports/fragments_bam/cluster_lump_L4-5_IT_cKO_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+cKO_F,cKO,L4-5_IT,L4-5_IT_cKO_F,atac_exports/fragments_bam/cluster_lump_L4-5_IT_cKO_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_M,ctrl,L4-5_IT,L4-5_IT_ctrl_M,atac_exports/fragments_bam/cluster_lump_L4-5_IT_ctrl_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_F,ctrl,L4-5_IT,L4-5_IT_ctrl_F,atac_exports/fragments_bam/cluster_lump_L4-5_IT_ctrl_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+cKO_M,cKO,all_IT,all_IT_cKO_M,atac_exports/fragments_bam/cluster_lump_all_IT_cKO_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+cKO_F,cKO,all_IT,all_IT_cKO_F,atac_exports/fragments_bam/cluster_lump_all_IT_cKO_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_M,ctrl,all_IT,all_IT_ctrl_M,atac_exports/fragments_bam/cluster_lump_all_IT_ctrl_M.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed
+ctrl_F,ctrl,all_IT,all_IT_ctrl_F,atac_exports/fragments_bam/cluster_lump_all_IT_ctrl_F.sorted.bam,/nfs/turbo/umms-kykwan/projects/foxp1_seq/single_cell_multiome/cellranger_aggr/outs/atac_peaks.bed,bed

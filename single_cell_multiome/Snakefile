@@ -1,0 +1,315 @@
+"""
+Process Multiome ATAC + Gene Expression cellranger arc
+"""
+# snakemake-templates -  flag to run as modular pipeline
+import os
+import glob
+import pandas
+
+# Input and Output directories
+GEX_FASTQ_DIR = "/nfs/turbo/umms-kykwan/raw_data/10800-ML/fastqs_10800-ML_GEX"
+ATAC_FASTQ_DIR = "/nfs/turbo/umms-kykwan/raw_data/10800-ML/fastqs_10800-ML_ATAC"
+CELLRANGER_DIR = "cellranger"
+CELLRANGER_AGGR_DIR = "cellranger_aggr"
+FASTQC_DIR = "fastqc"
+MULTIQC_DIR = "multiqc"
+COMBINED_10X_METRICS = "10x_metrics.csv"
+
+# References
+CELLRANGER_REFERENCE = "/nfs/turbo/umms-kykwan/projects/reference/cellranger-arc-mm10/refdata-cellranger-arc-mm10-2020-A-2.0.0"
+
+# Intermediate directories
+SCRATCH_DIR = "/scratch/kykwan_root/kykwan0/shared_data/foxp1_multiome"
+SCRATCH_FASTQ_DIR = "/scratch/kykwan_root/kykwan0/shared_data/foxp1_multiome/fastq"
+
+# Snake variables
+# Read pattern once it is transferred out of raw_data folder to scratch
+# This specific pattern is required by cellranger
+GEX_SAMPLE_PATTERN = "{sample}-GEX_{sample_no}_R1_001.fastq.gz"
+SAMPLES, _, = glob_wildcards(os.path.join(GEX_FASTQ_DIR, GEX_SAMPLE_PATTERN))
+print(SAMPLES)
+
+def out(*dirs):
+    return expand(os.path.join(*dirs), sample=SAMPLES)
+
+localrules: sample_sheet, aggregation_sheet, metrics_summary
+
+rule all:
+    input:
+        out(SCRATCH_DIR, "{sample}", "libraries.csv"),
+        out(CELLRANGER_AGGR_DIR),
+        COMBINED_10X_METRICS,
+        expand(
+            os.path.join(MULTIQC_DIR, "{omic_read}_multiqc_report.html"), 
+            omic_read=['GEX_R1', 'GEX_R2', 'ATAC_R1', 'ATAC_R2', 'ATAC_I1', 'ATAC_I2']),
+        out('scaled_bdg_bigwig', '{sample}.bw'),
+
+rule prepare_scratch:
+    input: GEX_FASTQ_DIR
+    output: 
+        gex = directory(os.path.join(SCRATCH_DIR, "{sample}", "gex")),
+        atac = directory(os.path.join(SCRATCH_DIR, "{sample}", "atac"))
+    resources:
+        cpus_per_task = 1,
+        mem_mb = '7GB'
+    shell:
+        """
+        mkdir -p {output.gex} {output.atac}
+        cp {GEX_FASTQ_DIR}/{wildcards.sample}* {output.gex}/
+        cp {ATAC_FASTQ_DIR}/{wildcards.sample}* {output.atac}
+        """
+
+
+rule fastqc:
+    input: 
+        gex = lambda wc: [os.path.join(GEX_FASTQ_DIR,f) for f in os.listdir(GEX_FASTQ_DIR) if re.search(wc.sample, f)],
+        atac = lambda wc: [os.path.join(ATAC_FASTQ_DIR,f) for f in os.listdir(ATAC_FASTQ_DIR) if re.search(wc.sample, f)],
+    output: 
+        gex = expand(os.path.join(FASTQC_DIR, "{{sample}}_GEX_{read}.fastqc.zip"), read=['R1','R2']),
+        atac = expand(os.path.join(FASTQC_DIR, "{{sample}}_ATAC_{read}.fastqc.zip"), read=['R1','R2','I1','I2']),
+    log: "logs/{sample}_fastqc.log"
+    resources:
+        cpus_per_task = 1,
+        mem_mb = f"30GB",
+        runtime = '20h'
+    shell:
+        """
+        ml Bioinformatics fastqc
+        fastqc --version
+        fastqc --outdir {FASTQC_DIR} {input.gex} &> {log}
+        fastqc --outdir {FASTQC_DIR} {input.atac} &>> {log}
+        """
+
+rule multiqc:
+    input: 
+        lambda wc: [os.path.join(FASTQC_DIR,f) for f in os.listdir(FASTQC_DIR) if re.search(rf'{wc.omic}_S\d+_{wc.read}.*\.zip', f)]
+    # {omic} and {read} are the wildcards
+    params:
+        outdir = os.path.join(MULTIQC_DIR)
+    output:
+        report = os.path.join(MULTIQC_DIR, "{omic}_{read}_multiqc_report.html"),
+        filelist = os.path.join(MULTIQC_DIR, "{omic}_{read}_filelist.txt")
+    shell:
+        """
+        echo {input} | tr ' ' '\n' > {output.filelist}
+
+        echo "MultiQC searching the following files..."
+        cat {output.filelist}
+        echo
+
+        multiqc --version
+        multiqc --verbose \
+            --file-list {output.filelist} \
+            --filename {wildcards.omic}_{wildcards.read}_multiqc_report \
+            --outdir {params.outdir} --force
+        """
+
+rule sample_sheet:
+    input: 
+        gex = os.path.join(SCRATCH_DIR, "{sample}", "gex"),
+        atac = os.path.join(SCRATCH_DIR, "{sample}", "atac")
+    output: 
+        libraries = os.path.join(SCRATCH_DIR, "{sample}", "libraries.csv")
+    run: 
+        import os
+        import pandas as pd
+
+        gex_entry = dict(
+            fastqs=input.gex,
+            sample=f"{wildcards.sample}-GEX",
+            library_type="Gene Expression"
+        )
+
+        atac_entry = dict(
+            fastqs=input.atac,
+            sample=f"{wildcards.sample}-ATAC",
+            library_type="Chromatin Accessibility"
+        )
+        libraries = pd.DataFrame([gex_entry, atac_entry])
+        libraries.to_csv(
+            output.libraries,
+            header = True, 
+            index = False
+        )
+
+CELLRANGER_ARC_MEM_GB = 112
+rule cellranger_arc:
+    input: os.path.join(SCRATCH_DIR, "{sample}", "libraries.csv")
+    output: 
+        out_dir = directory(os.path.join(CELLRANGER_DIR, "{sample}")),
+        atac_peaks = os.path.join(CELLRANGER_DIR, "{sample}", "outs/atac_peaks.bed"),
+        summary = os.path.join(CELLRANGER_DIR, "{sample}", "outs/summary.csv"),
+    resources:
+        cpus_per_task = 16,
+        mem_mb = f"{CELLRANGER_ARC_MEM_GB}GB",
+        runtime = '72h'
+    shell:
+        """
+        set +u
+        ml Bioinformatics cellrangerARC/2.0.2
+        set -u
+        echo "CellRanger version: $(cellranger-arc --version)"
+
+        mkdir -p {CELLRANGER_DIR}
+        cd {CELLRANGER_DIR}
+        cellranger-arc count \
+            --id {wildcards.sample} \
+            --reference {CELLRANGER_REFERENCE} \
+            --libraries {input} \
+            --localcores {resources.cpus_per_task} \
+            --localmem {CELLRANGER_ARC_MEM_GB} 
+        """ 
+
+rule aggregation_sheet:
+    input: out(CELLRANGER_DIR, "{sample}")
+    output: 
+        aggregation = os.path.join("aggregation.csv")
+    run:
+        import pandas as pd
+        import os
+
+        libraries = []
+        for pipestance in input:
+            libraries.append(dict(
+                library_id = os.path.basename(os.path.normpath(pipestance)),
+                atac_fragments = os.path.join(os.getcwd(), pipestance, 'outs', 'atac_fragments.tsv.gz'),
+                per_barcode_metrics = os.path.join(os.getcwd(), pipestance, 'outs', 'per_barcode_metrics.csv'),
+                gex_molecule_info = os.path.join(os.getcwd(), pipestance, 'outs', 'gex_molecule_info.h5')
+            ))
+        aggregation = pd.DataFrame(libraries)
+        aggregation.to_csv(
+            output.aggregation,
+            header = True, 
+            index = False
+        )
+
+rule union_peaks:
+    input: 
+        beds = out(CELLRANGER_DIR, "{sample}", 'outs/atac_peaks.bed')
+    output:
+        in_bed = temp(os.path.join(CELLRANGER_DIR, 'in.sorted.bed')),
+        unified_peaks = os.path.join(CELLRANGER_DIR, 'unified_atac_peaks.bed'),
+    shell:
+        """
+        module load Bioinformatics bedtools2/2.30.0-svcfwbm
+        cat {input.beds} | sort -k1,1 -k2,2n > {output.in_bed}
+        bedtools merge -i {output.in_bed} > {output.unified_peaks}
+        """
+
+rule cellranger_arc_aggr:
+    input: 
+        aggregation = os.path.join("aggregation.csv"),
+        unified_peaks = os.path.join(CELLRANGER_DIR, 'unified_atac_peaks.bed'),
+    output: directory(os.path.join(CELLRANGER_AGGR_DIR))
+    resources:
+        cpus_per_task = 16,
+        mem_mb = f"{CELLRANGER_ARC_MEM_GB}GB",
+        runtime = '72h'
+    shell:
+        """
+        set +u
+        ml Bioinformatics cellrangerARC/2.0.2
+        set -u
+        echo "CellRanger version: $(cellranger-arc --version)"
+
+        cellranger-arc aggr \
+            --id {CELLRANGER_AGGR_DIR} \
+            --reference {CELLRANGER_REFERENCE} \
+            --csv {input.aggregation} \
+            --normalize depth \
+            --nosecondary \
+            --localcores {resources.cpus_per_task} \
+            --localmem {CELLRANGER_ARC_MEM_GB} 
+        """ 
+
+# Get sequencing saturation from cellranger report
+rule metrics_summary:
+    input: out(CELLRANGER_DIR, "{sample}", 'outs/summary.csv')
+    output: COMBINED_10X_METRICS
+    run:
+        import pandas as pd
+        import re
+        regex = re.compile(r'10800-ML-\d')
+        results = []
+        for metrics_path in input:
+            key = regex.search(metrics_path).group(0)
+            val = pd.read_csv(metrics_path).set_axis([key]).rename_axis("Sample")
+            results.append(val)
+        pd.concat(results).to_csv(output[0])
+
+
+# Making BigWigs
+rule read_count:
+    input: os.path.join(CELLRANGER_DIR, "{sample}", "outs/atac_possorted_bam.bam")
+    output: os.path.join("read_counts", "{sample}.count")
+    log: os.path.join("logs", "read_count_{sample}.log")
+    shell:
+        """
+        ml Bioinformatics samtools/1.13-fwwss5n
+        samtools --version | head -n 3
+        samtools view -c {input} > {output} 2>> {log}
+        """
+
+# the SAMPLE_NAME_LIST config entry is not in the configfile
+# instead it is added dynamically thru code in the top-level template
+rule median_read_count:
+    input: 
+        expand(
+            os.path.join("read_counts", "{sample}.count"), 
+            sample = SAMPLES
+        )
+    output: 
+        expand(
+            os.path.join("scaled_counts", "{sample}.count"),
+            sample = SAMPLES
+        )
+    run:
+        from statistics import median
+        # Read in all the counts
+        counts = []
+        for count in input:
+            with open(count, "r") as f:
+                counts.append(float(f.readline()))
+
+        median_samples = median(counts)
+
+        # Write out all the scaling factors
+        for i, count in enumerate(output):
+            with open(count, "w") as f:
+                f.write(str(median_samples / counts[i]))
+
+rule scaled_bdg:
+    input:
+        bam = os.path.join(CELLRANGER_DIR, "{sample}", "outs/atac_possorted_bam.bam"),
+        scale = os.path.join("scaled_counts", "{sample}.count")
+    output: os.path.join('scaled_bdg', "{sample}.bdg")
+    log: os.path.join("logs", "scaled_bdg_{sample}.log")
+    shell:
+        """
+        ml Bioinformatics bedtools2/2.30.0-svcfwbm
+        bedtools --version
+        bedtools genomecov -bg -split \
+			-scale $(cat {input.scale}) \
+            -ibam {input.bam} \
+            > {output} 2> {log}
+        """
+
+rule bedgraphtobigwig:
+    input: 
+        bedgraph = os.path.join("{folder}", "{block}.bdg"),
+        chrom_sizes = '/nfs/turbo/umms-kykwan/projects/reference/cellranger-arc-mm10/refdata-cellranger-arc-mm10-2020-A-2.0.0/star/chrNameLength.txt',
+    output: 
+        bdg_nohead = temp(os.path.join("{folder}", "{block}.nohead.bdg")),
+        bdg_sorted = temp(os.path.join("{folder}", "{block}.sorted.bdg")),
+        bigwig = os.path.join("{folder}_bigwig", "{block}.bw"),
+    log: os.path.join("logs", "{folder}_bedGraphToBigWig_{block}.log")
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        ml Bioinformatics UCSC-utilities/4.0.0
+        tail -n +2 {input.bedgraph} > {output.bdg_nohead}
+        LC_COLLATE=C sort -k1,1 -k2,2n {output.bdg_nohead} > {output.bdg_sorted}
+        bedGraphToBigWig {output.bdg_sorted} {input.chrom_sizes} {output.bigwig}
+        """

@@ -1,0 +1,69 @@
+"""
+Peaks and pileups for ATACseq, Cut&Tag, Cut&Run pipelines
+"""
+
+import os.path
+from snakemake.utils import min_version
+
+min_version("6.0")
+SNAKEMAKE_RULES_DIR = "/nfs/turbo/umms-kykwan/projects/libraries/snakemake-templates/rules"
+
+module mod_fastqc:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "fastqc.snk")
+    config: config
+use rule fastqc from mod_fastqc
+
+module mod_cutadapt_multiple:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "cutadapt_multiple.snk")
+    config: config
+use rule cutadapt_multiple from mod_cutadapt_multiple
+
+module mod_bwa:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "bwa.snk")
+    config: config
+use rule bwa from mod_bwa
+
+module mod_flagstat:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "flagstat.snk")
+    config: config
+use rule flagstat from mod_flagstat
+
+module mod_picard:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "picard.snk")
+    config: config
+use rule picard from mod_picard
+
+module mod_macs2_broad:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "macs2.snk")
+    config: config
+use rule macs2_broad from mod_macs2_broad
+
+# module mod_macs2_sharp:
+#     snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "macs2_sharp.snk")
+#     config: config
+# use rule macs2_sharp from mod_macs2_sharp
+
+module mod_blacklist:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "blacklist.snk")
+    config: config
+use rule blacklist from mod_blacklist
+
+module mod_bedgraphtobigwig:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "bedgraphtobigwig.snk")
+    config: config
+use rule bedgraphtobigwig from mod_bedgraphtobigwig
+
+module mod_bamtoscaledbedgraph:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "bamtoscaledbedgraph.snk")
+    config: config
+use rule * from mod_bamtoscaledbedgraph
+
+module mod_fragmenthistograms:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "fragment_histograms.snk")
+    config: config
+use rule fragment_histograms from mod_fragmenthistograms
+
+module mod_fragmentlength:
+    snakefile: os.path.join(SNAKEMAKE_RULES_DIR, "fragment_length.snk")
+    config: config
+use rule fragment_length from mod_fragmentlength

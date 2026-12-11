@@ -1,0 +1,17 @@
+results/
+
+# R session and RStudio files
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# Excel lock files, created while a workbook is open
+~$*
+
+# Windows / OneDrive clutter
+desktop.ini
+Thumbs.db
+
+# Personal Claude Code settings
+.claude/settings.local.json

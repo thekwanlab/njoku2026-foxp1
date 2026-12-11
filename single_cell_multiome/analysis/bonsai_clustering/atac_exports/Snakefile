@@ -1,0 +1,85 @@
+import os
+import sys
+from snakemake.utils import min_version
+
+min_version("6.0")
+# configfile: "atac_like_config.yaml"
+
+SAMPLES, = glob_wildcards('fragments/{group}.bed')
+SAMPLES = [s for s in SAMPLES if 'filtered' not in s]
+
+def out(*dirs, **kwargs):
+    kwargs['sample'] = SAMPLES
+    return expand(os.path.join(*dirs), **kwargs)
+
+rule all:
+    input:
+        out("fragments_RPKM_bigwig/{sample}.bw",)
+
+rule bedtobam:
+    input: 
+        fragments = 'fragments/{sample}.bed',
+        reference = '/nfs/turbo/umms-kykwan/projects/reference/cellranger-arc-mm10/refdata-cellranger-arc-mm10-2020-A-2.0.0/star/chrNameLength.txt'
+    output: temp('fragments_bam/{sample}.bam')
+    log: 'logs/bedtobam_{sample}.log'
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        module load Bioinformatics bedtools2/2.30.0-svcfwbm samtools/1.21
+        bedtools --version
+        bedtools bedtobam \
+            -i {input.fragments} \
+            -g {input.reference} \
+            > {output}
+        """
+
+rule sort_bam:
+    input: 'fragments_bam/{sample}.bam',
+    output: 'fragments_bam/{sample}.sorted.bam',
+    log: 'logs/sort_bam_{sample}.log'
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        ml Bioinformatics samtools/1.21
+        samtools --version | head -n 3
+        samtools sort {input} -o {output} -@ {resources.cpus_per_task}
+        """
+rule index_bam:
+    input:
+        bam = 'fragments_bam/{sample}.sorted.bam',
+    output:
+        bam_index = temp('fragments_bam/{sample}.sorted.bam.bai',)
+    log: 'logs/index_bam_{sample}.log'
+    shell:
+        """
+        ml Bioinformatics samtools/1.21
+        samtools --version | head -n 3
+        samtools index {input}
+        """
+
+rule bam_to_RPKM_bigwig:
+    input: 
+        bam = 'fragments_bam/{sample}.sorted.bam',
+        bam_index = 'fragments_bam/{sample}.sorted.bam.bai',
+    output: 'fragments_RPKM_bigwig/{sample}.bw'
+    log: 'logs/RPKM_bigwig_{sample}.log'
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        module load python3.9-anaconda
+        deeptools --version
+        bamCoverage \
+            --bam {input.bam} \
+            --outFileName {output} \
+            --outFileFormat bigwig \
+            --binSize 20 \
+            --numberOfProcessors max \
+            --verbose \
+            --normalizeUsing RPKM
+        """

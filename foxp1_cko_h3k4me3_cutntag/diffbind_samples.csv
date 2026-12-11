@@ -1,0 +1,8 @@
+"SampleID",Tissue,Factor,"Condition",Treatment,"bamReads","Peaks","PeakCaller"
+"S294",cortex,Foxp1_Nex,"Ctrl",conditional,"picard_dedup/14080-ML-1_AGGCAGAAAT-ACAGAGTAGA_S294.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S293",cortex,Foxp1_Nex,"cKO",conditional,"picard_dedup/14080-ML-1_CGTACTAGAT-ACAGAGTAGA_S293.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S297",cortex,Foxp1_Nex,"cKO",conditional,"picard_dedup/14080-ML-1_CGTACTAGAT-ACCTCTCTAT_S297.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S292",cortex,Foxp1_Nex,"cKO",conditional,"picard_dedup/14080-ML-1_TAAGGCGAAT-ACAGAGTAGA_S292.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S296",cortex,Foxp1_Nex,"Ctrl",conditional,"picard_dedup/14080-ML-1_TAAGGCGAAT-ACCTCTCTAT_S296.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S295",cortex,Foxp1_Nex,"Ctrl",conditional,"picard_dedup/14080-ML-1_TCCTGAGCAT-ACAGAGTAGA_S295.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"
+"S298",cortex,Foxp1_Nex,"Ctrl",conditional,"picard_dedup/14080-ML-1_TCCTGAGCAT-ACCTCTCTAT_S298.bam","/nfs/turbo/umms-kykwan/projects/foxp1_seq/wildtype_cutnrun/macs2/merged.filtered.narrowPeak","bed"

@@ -1,0 +1,11 @@
+claudesample_id,filename,genotype
+cHt1,cHt1_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cHt2,cHt2_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cHt3,cHt3_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cHt4,cHt4_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cHt5,cHt5_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cHt6,cHt6_CUX1-G_CTIP2-R_FOG2-B_Results.csv,Ctrl
+cKO1,cKO1_CUX1-G_CTIP2-R_FOG2-B.merged.csv,cKO
+cKO2,cKO2_CUX1-G_CTIP2-R_FOG2-B.merged.csv,cKO
+cKO7,cKO7_CUX1-G_CTIP2-R_FOG2-B.merged.csv,cKO
+cKO8,cKO8_CUX1-G_CTIP2-R_FOG2-B.merged.csv,cKO

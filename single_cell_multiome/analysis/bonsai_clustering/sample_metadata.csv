@@ -1,0 +1,5 @@
+id,genotype,sex,label,aggr_suffix
+10800-ML-1,ctrl,M,ctrl_M,2
+10800-ML-2,cKO,M,cKO_M,4
+10800-ML-3,ctrl,F,ctrl_F,3
+10800-ML-4,cKO,F,cKO_F,1

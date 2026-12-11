@@ -1,0 +1,104 @@
+"""
+Paired Ends ATACseq, Cut&Run, Cut&Tag peak track generation
+"""
+
+import os
+import sys
+from snakemake.utils import min_version
+
+min_version("6.0")
+configfile: "atac_like_config.yaml"
+
+SAMPLES, = glob_wildcards(os.path.join("raw_data", config['patterns']['INPUT_PATTERN']))
+print(SAMPLES)
+GENOTYPE_LOOKUP = {
+    'ctrl': [s for s in SAMPLES if any([pat in s for pat in ['294','296','295','298']])],
+    'cko': [s for s in SAMPLES if any([pat in s for pat in ['293','297','292']])],
+}
+config['sequence_params']['SAMPLE_NAME_LIST'] = SAMPLES
+
+def out(*dirs, **kwargs):
+    kwargs['sample'] = SAMPLES
+    return expand(os.path.join(*dirs), **kwargs)
+
+# IMPORTANT: uncomment one of the MACS2_OUT peak extensions, whichever is relevant to your analysis
+# and also uncomment one of the following ruleorder: lines
+# See our google doc on MACS2 https://docs.google.com/document/d/1ndC8C5aKevELD4vM4sm1quG-O9GhTWT5HMLu80Jiexw/edit?tab=t.0
+ruleorder: macs2_broad > macs2_sharp # Use Broad mode
+# ruleorder: macs2_sharp > macs2_broad # Use Sharp mode
+
+rule all:
+    input:
+        out(config['dir']['FASTQC'], "{sample}_R2_001_fastqc.html"),
+        out(config['dir']['TRIM_FASTQC'], "{sample}_R2_001_fastqc.html"),
+        out(config['dir']['BWA_FILTERED_OUT'], "{sample}.stats"),
+        out(
+            config['dir']['MACS2_OUT'], "{sample}_peaks.filtered.{peak}",
+            peak = config['patterns']['PEAKS']['BROAD_MODE'] # Use MACS2 broad mode
+            # peak = config['patterns']['PEAKS']['SHARP_MODE'] # Use MACS2 sharp mode
+        ),
+        out(
+            config['dir']['BIGWIG'], "{sample}_{track}.bw",
+            track = config['patterns']['BIGWIG_TRACKS']
+        ),
+        out(config['dir']['SCALED_BIGWIG'], "{sample}.bw"),
+        out(config['dir']['BWA_FILTERED_OUT'], "fragment_lengths.png"),
+        out(
+            config['dir']['MACS2_OUT'], '{genotype}_merged.filtered.broadPeak',
+            genotype=['ctrl','cko']
+        ),
+        out(
+            config['dir']['SCALED_BIGWIG'], "{genotype}_merged.bw",
+            genotype=['ctrl','cko']
+        ),
+
+
+module mod_atac_like:
+    snakefile: "atac_like_pathway.snk"
+    config: config
+
+# To overwrite existing rules, add an `exclude` clause,
+# then rewrite the new rule at the bottom of this file
+# ie. use rule * from mod_atacseq exclude cutadapt
+use rule * from mod_atac_like
+
+rule merge_peak_regions:
+    input: 
+        lambda wc: expand(
+            os.path.join(config['dir']['MACS2_OUT'], '{sample}_peaks.filtered.broadPeak'),
+            sample = GENOTYPE_LOOKUP[wc.genotype]
+        )
+    output:
+        catted = temp(os.path.join(config['dir']['MACS2_OUT'], '{genotype}_catted.merge')),
+        unmerged = temp(os.path.join(config['dir']['MACS2_OUT'], '{genotype}_sorted.merge')),
+        merged = os.path.join(config['dir']['MACS2_OUT'], '{genotype}_merged.filtered.broadPeak')
+    log: os.path.join('logs', 'merge_{genotype}_peak_regions.log')
+    shell:
+        """
+        ml Bioinformatics bedtools2/2.30.0-svcfwbm
+        cat {input} > {output.catted}
+        sort -k1,1 -k2,2n {output.catted} > {output.unmerged}
+        bedtools merge \
+            -d 10 \
+            -i {output.unmerged} \
+            1> {output.merged} \
+            2> {log}
+        """
+
+rule merge_bigwigs:
+    input: 
+        lambda wc: expand(
+            os.path.join(config['dir']['SCALED_BIGWIG'], '{sample}.bw'),
+            sample = GENOTYPE_LOOKUP[wc.genotype]
+        )
+    output: 
+        os.path.join(config['dir']['BAMTOSCALEDBEDGRAPH_OUT'], '{genotype}_merged.bdg')
+    log: os.path.join("logs", "combine_bigwigs_{genotype}.log")
+    resources:
+        cpus_per_task = 4,
+        mem_mb = '28G'
+    shell:
+        """
+        ml Bioinformatics UCSC-utilities/4.0.0
+        bigWigMerge {input} {output}
+        """

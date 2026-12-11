@@ -1,0 +1,45 @@
+---
+dir:
+  FASTQC: raw_data_fastqc
+  TRIM_FASTQC: trim_fastqc
+  BIGWIG: macs2_bigwig
+  SCALED_BIGWIG: scaled_bdg_bigwig
+  CUTADAPT_IN: raw_data
+  CUTADAPT_OUT: trim
+  BWA_IN: trim
+  BWA_OUT: bwa
+  FLAGSTAT_IN: bwa
+  FLAGSTAT_OUT: bwa
+  PICARD_IN: bwa
+  PICARD_OUT: picard_dedup
+  MACS2_IN: picard_dedup
+  MACS2_OUT: macs2
+  BAMTOSCALEDBEDGRAPH_IN: picard_dedup
+  BAMTOSCALEDBEDGRAPH_OUT: scaled_bdg
+reference:
+  PRIMARY_ASSEMBLY: "/nfs/turbo/umms-kykwan/projects/reference/dna/GRCm38.primary_assembly.ERCC.genome.fa"
+  BWA_INDEX_PREFIX: "/nfs/turbo/umms-kykwan/projects/reference/dna/GRCm38.primary_assembly.genome.bwa"
+  BLACKLIST: "/nfs/turbo/umms-kykwan/projects/h3/atacseq/reference/mm10.blacklist.bed"
+  CHROM_SIZES: "/nfs/turbo/umms-kykwan/projects/reference/gtf/GRCm38.ERCC.chrom.sizes"
+patterns:
+  INPUT_PATTERN: "{sample}_R1_001.fastq.gz"
+  READ_PATTERN_PROT: "{{sample}}_R{read}_001.fastq.gz"
+  FILTERED_BEDLIKE_PATTERN: "{file}.filtered.{extension,(bdg)|(.*Peak)}"
+  PEAKS:
+    BROAD:
+      - broadPeak
+      - gappedPeak
+    NARROW:
+      - narrowPeak
+  BIGWIG_TRACKS:
+    - control_lambda
+    - treat_pileup
+sequence_params:
+  # primers from paired_ends pipeline with UMI removed (see mksnake command)
+  READ_1_OVERRUN_PRIMER: 
+    TRUSEQ: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA
+    NEXTERA: CTGTCTCTTATA
+  READ_2_OVERRUN_PRIMER: 
+    TRUSEQ: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT
+    NEXTERA: CTGTCTCTTATA
+  SHORT_FRAGMENT_CUTOFF: 800
